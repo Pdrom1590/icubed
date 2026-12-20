@@ -1,0 +1,255 @@
+// File: prisma/schema.prisma
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+}
+
+enum StatusColor {
+  GREEN
+  YELLOW
+  RED
+}
+
+enum ThemeMode {
+  DARK
+  LIGHT
+}
+
+enum StudySessionMode {
+  MANUAL
+  TIMER
+}
+
+enum Gender {
+  MALE
+  FEMALE
+  OTHER
+}
+
+// ==================== (0) TÀI KHOẢN & XÁC THỰC ====================
+model User {
+  id                     Int       @id @default(autoincrement()) @map("user_id")
+  email                  String    @unique
+  phone                  String?   @unique @db.VarChar(20)
+  password               String
+  fullName               String    @map("full_name")
+  gender                 Gender?
+  birthDate              DateTime? @map("birth_date") @db.Date
+  profilePromptDismissed Boolean   @default(false) @map("profile_prompt_dismissed")
+  emailVerified          Boolean   @default(false)
+  currentStreak          Int       @default(0) @map("current_streak")
+  lastStudyDate          DateTime? @map("last_study_date") @db.Date
+  themeColor             String    @default("PURPLE") @map("theme_color")
+  themeMode              ThemeMode @default(DARK) @map("theme_mode")
+  createdAt              DateTime  @default(now())
+  activeSessionId        String?   @db.VarChar(64)
+
+  otpCodes         OtpCode[]
+  semesters        Semester[]
+  subjects         Subject[]
+  notes            Note[]
+  dailySuggestions DailyStudySuggestion[]
+  @@map("Users")
+}
+
+model OtpCode {
+  id        Int      @id @default(autoincrement())
+  code      String   @db.VarChar(6)
+  type      String
+  expiresAt DateTime
+  userId    Int
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}
+
+// ==================== (1) LẬP KẾ HOẠCH & MỤC TIÊU ====================
+model Semester {
+  id         Int      @id @default(autoincrement()) @map("semester_id")
+  userId     Int      @map("user_id")
+  name       String   @db.VarChar(150)
+  nameKey    String   @map("name_key") @db.VarChar(150)
+  orderIndex Int      @default(1) @map("order_index")
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  subjects Subject[]
+
+  @@unique([userId, nameKey])
+  @@index([userId])
+  @@map("Semesters")
+}
+
+model Subject {
+  id               Int         @id @default(autoincrement()) @map("subject_id")
+  userId           Int         @map("user_id")
+  semesterId       Int         @map("semester_id")
+  name             String      @db.VarChar(200)
+  nameKey          String      @map("name_key") @db.VarChar(200)
+  teacherName      String?     @map("teacher_name") @db.VarChar(150)
+  credits          Int         @default(3)
+  totalChapters    Int         @map("total_chapters")
+  startDate        DateTime    @map("start_date") @db.Date
+  endDate          DateTime    @map("end_date") @db.Date
+  originalEndDate  DateTime?   @map("original_end_date") @db.Date
+  endDateUpdatedAt DateTime?   @map("end_date_updated_at")
+  lastStudiedAt    DateTime?   @map("last_studied_at")
+
+  // Tỷ lệ điểm (%) — có thể bỏ trống; nếu có nhập thì tổng = 100
+  processWeight  Decimal? @map("process_weight") @db.Decimal(5, 2)
+  practiceWeight Decimal? @map("practice_weight") @db.Decimal(5, 2)
+  midtermWeight  Decimal? @map("midterm_weight") @db.Decimal(5, 2)
+  finalWeight    Decimal? @map("final_weight") @db.Decimal(5, 2)
+
+  statusColor StatusColor @default(GREEN) @map("status_color")
+  createdAt   DateTime    @default(now()) @map("created_at")
+  updatedAt   DateTime    @updatedAt @map("updated_at")
+
+  user             User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  semester         Semester               @relation(fields: [semesterId], references: [id], onDelete: Restrict)
+  schedules        SubjectSchedule[]
+  chapters         Chapter[]
+  notes            Note[]
+  dailySuggestions DailyStudySuggestion[]
+
+  @@unique([semesterId, nameKey])
+  @@index([userId, endDate])
+  @@index([userId, lastStudiedAt])
+  @@index([semesterId])
+  @@map("Subjects")
+}
+
+model SubjectSchedule {
+  id        Int    @id @default(autoincrement()) @map("schedule_id")
+  subjectId Int    @map("subject_id")
+  dayOfWeek Int    @map("day_of_week") // 2 = T2 ... 7 = T7, 8 = CN
+  startTime String @map("start_time") @db.Char(5) // "HH:mm"
+  endTime   String @map("end_time") @db.Char(5)   // "HH:mm"
+
+  subject Subject @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+
+  @@unique([subjectId, dayOfWeek, startTime, endTime])
+  @@index([dayOfWeek])
+  @@map("Subject_Schedules")
+}
+
+model Chapter {
+  id            Int       @id @default(autoincrement()) @map("chapter_id")
+  subjectId     Int       @map("subject_id")
+  chapterNumber Int       @map("chapter_number")
+  title         String    @db.VarChar(200)
+  titleKey      String    @map("title_key") @db.VarChar(200)
+  isCompleted   Boolean   @default(false) @map("is_completed")
+  completedAt   DateTime? @map("completed_at")
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
+
+  subject Subject @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  goals   Goal[]
+  notes   Note[]
+
+  @@unique([subjectId, titleKey])
+  @@unique([id, subjectId]) // Phục vụ Composite FK từ Goals
+  @@index([subjectId, chapterNumber])
+  @@map("Chapters")
+}
+
+model Goal {
+  id          Int       @id @default(autoincrement()) @map("goal_id")
+  subjectId   Int       @map("subject_id")
+  chapterId   Int       @map("chapter_id")
+  title       String    @db.VarChar(200)
+  titleKey    String    @map("title_key") @db.VarChar(200)
+  sortOrder   Int       @default(0) @map("sort_order")
+  isCompleted Boolean   @default(false) @map("is_completed")
+  completedAt DateTime? @map("completed_at")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+
+  chapter          Chapter                @relation(fields: [chapterId, subjectId], references: [id, subjectId], onDelete: Cascade)
+  studyLogs        StudyLog[]
+  dailySuggestions DailyStudySuggestion[]
+
+  @@unique([chapterId, titleKey])
+  @@index([subjectId])
+  @@index([chapterId, sortOrder])
+  @@map("Goals")
+}
+
+// ==================== (2) NHẬT KÝ TỰ ĐÁNH GIÁ ====================
+model StudyLog {
+  id                     Int              @id @default(autoincrement()) @map("log_id")
+  goalId                 Int              @map("goal_id")
+  sessionMode            StudySessionMode @default(MANUAL) @map("session_mode")
+  plannedDurationMinutes Int?             @map("planned_duration_minutes")
+  durationMinutes        Int              @map("duration_minutes")
+  durationSeconds        Int?             @map("duration_seconds")
+  lessonContent          String           @map("lesson_content") @db.Text
+  comprehensionLevel     Int              @map("comprehension_level")
+  mistakeReason          Int?             @map("mistake_reason")
+  note                   String?          @db.Text
+
+  fileName      String? @map("file_name") @db.VarChar(255)
+  fileUrl       String? @map("file_url") @db.LongText
+  fileMimeType  String? @map("file_mime_type") @db.VarChar(120)
+  fileSizeBytes Int?    @map("file_size_bytes")
+
+  studiedAt DateTime @default(now()) @map("studied_at")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  goal Goal @relation(fields: [goalId], references: [id], onDelete: Cascade)
+
+  @@index([goalId, studiedAt])
+  @@index([studiedAt])
+  @@index([comprehensionLevel])
+  @@map("Study_Logs")
+}
+
+// ==================== (3) GHI CHÚ TÓM TẮT TỪNG MÔN ====================
+model Note {
+  id         Int      @id @default(autoincrement()) @map("note_id")
+  userId     Int      @map("user_id")
+  subjectId  Int      @map("subject_id")
+  chapterId  Int?     @map("chapter_id")
+  title      String   @db.VarChar(255)
+  content    String   @db.LongText // JSON { text, blocks }
+  searchText String?  @map("search_text") @db.LongText
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  subject Subject  @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  chapter Chapter? @relation(fields: [chapterId], references: [id], onDelete: SetNull)
+
+  @@index([userId, subjectId])
+  @@index([subjectId, updatedAt])
+  @@map("Notes")
+}
+
+// ==================== (4) GỢI Ý 1–2 BUỔI HỌC MỖI NGÀY ====================
+model DailyStudySuggestion {
+  id            Int      @id @default(autoincrement()) @map("suggestion_id")
+  userId        Int      @map("user_id")
+  subjectId     Int      @map("subject_id")
+  goalId        Int      @map("goal_id")
+  planDate      DateTime @map("plan_date") @db.Date
+  slotOrder     Int      @map("slot_order")
+  suggestedMins Int      @map("suggested_mins")
+  reason        String   @db.VarChar(300)
+  isDone        Boolean  @default(false) @map("is_done")
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  subject Subject @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  goal    Goal    @relation(fields: [goalId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, planDate, slotOrder])
+  @@index([userId, planDate])
+  @@map("Daily_Study_Suggestions")
+}

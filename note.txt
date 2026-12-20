@@ -1,0 +1,22 @@
+Khởi tạo dự án đầu tiên
+npx create-next-app@latest icubed-final --typescript --tailwind --eslint --app --src-dir=false --import-alias="@/*"
+cd icubed-final
+npm install prisma @prisma/client bcryptjs jsonwebtoken
+npm install -D @types/bcryptjs @types/jsonwebtoken
+npx prisma init --datasource-provider mysql
+npm install @prisma/adapter-mariadb dotenv jose lucide-react mysql2 nodemailer
+npm install -D @types/nodemailer
+
+Db
+npx prisma generate
+npx prisma db push
+
+GIT
+git init
+
+git branch -M main
+git remote add origin https://github.com/Pdrom1590/icubed.git
+
+git add.
+git commit -m "<Ten commit, (bat buoc phai co nha)>"
+git push -u origin main

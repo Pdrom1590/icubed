@@ -98,3 +98,6 @@ export async function getSession(): Promise<SessionPayload | null> {
   if (!status.valid) return null;
   return { userId: status.userId, sid: status.sid };
 }
+
+
+

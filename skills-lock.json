@@ -17,7 +17,7 @@
       "source": "prisma/skills",
       "sourceType": "github",
       "skillPath": "prisma-compute/SKILL.md",
-      "computedHash": "2f44a7d814fa429a581328e04269bf652caa15515f5f6cde85f9b6fbc0155a94"
+      "computedHash": "f8b9ade00c055bc7bd2d0b00c4838cc7e2a34064b0d08cf139100f64de9f82e9"
     },
     "prisma-database-setup": {
       "source": "prisma/skills",
@@ -35,7 +35,7 @@
       "source": "prisma/skills",
       "sourceType": "github",
       "skillPath": "prisma-mongodb-upgrade/SKILL.md",
-      "computedHash": "563a114e0cf6f1e10deb82d66a979d8373eb37cd1640bec237456004064b892c"
+      "computedHash": "f1206a49429f2cc4ffd766f062f9692dacfddfd482355022890b77b1310f7c96"
     },
     "prisma-orm-setup": {
       "source": "prisma/skills",
@@ -53,7 +53,7 @@
       "source": "prisma/skills",
       "sourceType": "github",
       "skillPath": "prisma-postgres-setup/SKILL.md",
-      "computedHash": "180ad9723c418eda30439ede668103e1b9517a19291b21905982114714105f3a"
+      "computedHash": "cc498a1c9207e5e2440264a897c70b8ede7853437c2a0b8c6fa27f0acdc63c65"
     },
     "prisma-postgres-upgrade": {
       "source": "prisma/skills",
@@ -69,3 +69,6 @@
     }
   }
 }
+
+
+

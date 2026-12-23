@@ -7,6 +7,18 @@ import { Box, Loader2, LogIn } from "lucide-react";
 import PasswordInput from "@/app/components/ui/PasswordInput";
 import { validateEmail } from "@/app/lib/validators";
 
+function isValidPhoneInput(raw: string): boolean {
+  const cleaned = raw.trim().replace(/[\s.\-()]/g, "");
+  if (!cleaned) return false;
+  let normalized = cleaned;
+  if (normalized.startsWith("+84")) {
+    const rest = normalized.slice(3);
+    normalized = rest.startsWith("0") ? rest : `0${rest}`;
+  } else if (normalized.startsWith("84") && normalized.length >= 10 && normalized.length <= 12) {
+    normalized = `0${normalized.slice(2)}`;
+  }
+  return /^\+?\d{9,15}$/.test(normalized);
+}
 
 export default function LoginPage() {
   const router = useRouter();
@@ -31,6 +43,8 @@ export default function LoginPage() {
       errs.identifier = "Vui lòng nhập email hoặc số điện thoại.";
     } else if (cleanId.includes("@")) {
       if (!validateEmail(cleanId)) errs.identifier = "Email không đúng định dạng.";
+    } else if (!isValidPhoneInput(cleanId)) {
+      errs.identifier = "Số điện thoại không đúng định dạng (9–15 chữ số).";
     }
 
     if (!password) errs.password = "Vui lòng nhập mật khẩu.";
@@ -159,3 +173,5 @@ export default function LoginPage() {
     </div>
   );
 }
+
+

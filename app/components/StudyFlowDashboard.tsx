@@ -2,53 +2,69 @@
 "use client";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { BarChart3, FolderOpen, LayoutGrid, X } from "lucide-react";
-import { DashboardData, ThemeMode, ToastState } from "./studyflow/shared/types";
-import { ToastBanner } from "./studyflow/shared/FeedbackUI";
+import { BarChart3, BookOpen, Calendar, FolderOpen, Plus, X } from "lucide-react";
+import {
+  ConfirmDialogState,
+  DashboardData,
+  SubjectItem,
+  ThemeMode,
+  ToastState,
+} from "./studyflow/shared/types";
+import { formatDateVN, getSubjectProgress } from "./studyflow/shared/utils";
+import { ConfirmDialog, ToastBanner } from "./studyflow/shared/FeedbackUI";
 import TopHeader from "./studyflow/layout/TopHeader";
 import MobileBottomNav from "./studyflow/layout/MobileBottomNav";
 import ProfileOnboardingModal from "./studyflow/layout/ProfileOnboardingModal";
+import SemesterSidebar from "./studyflow/planning/SemesterSidebar";
+import SubjectModal from "./studyflow/planning/SubjectModal";
+import LogModal from "./studyflow/logs/LogModal";
+import StudyTimerBar, {
+  ActiveTimerState,
+  getTimerElapsedMs,
+  TimerFinishDraft,
+} from "./studyflow/logs/StudyTimerBar";
 
 export default function StudyFlowDashboard({ data }: { data: DashboardData }) {
   const router = useRouter();
   const [themeColor, setThemeColor] = useState(data.user.themeColor || "PURPLE");
   const [themeMode, setThemeMode] = useState<ThemeMode>(data.user.themeMode || "DARK");
   const [viewMode, setViewMode] = useState<"OVERVIEW" | "SUBJECT">("OVERVIEW");
+  const [selectedSubjectId, setSelectedSubjectId] = useState<number | null>(
+    data.subjects[0]?.id ?? null
+  );
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
   const [mobilePanel, setMobilePanel] = useState<"MAIN" | "STATS">("MAIN");
   const [toast, setToast] = useState<ToastState>(null);
+  const [confirmDialog, setConfirmDialog] = useState<ConfirmDialogState>(null);
   const [showProfileModal, setShowProfileModal] = useState(
     data.user.profilePromptDismissed === false
   );
+
+  const [subjectModal, setSubjectModal] = useState<{
+    mode: "CREATE" | "EDIT";
+    presetSemesterId?: string;
+    editingSubject?: SubjectItem | null;
+  } | null>(null);
+
+  const [logModalOpen, setLogModalOpen] = useState(false);
+  const [logPreset, setLogPreset] = useState<
+    { subjectId?: number; chapterId?: number; goalId?: number } | undefined
+  >(undefined);
+  const [timerFinishDraft, setTimerFinishDraft] = useState<TimerFinishDraft | null>(null);
+  const [activeTimer, setActiveTimer] = useState<ActiveTimerState | null>(null);
 
   useEffect(() => {
     document.documentElement.setAttribute("data-theme", themeColor);
     document.documentElement.setAttribute("data-mode", themeMode);
   }, [themeColor, themeMode]);
 
-  useEffect(() => {
-    const checkSession = async () => {
-      try {
-        const res = await fetch("/api/auth/session", { cache: "no-store" });
-        if (res.status === 401) {
-          const d = await res.json().catch(() => null);
-          const q = d?.reason === "OTHER_DEVICE" ? "?reason=other_device" : "";
-          window.location.href = `/login${q}`;
-        }
-      } catch {}
-    };
-    const timer = window.setInterval(checkSession, 20000);
-    window.addEventListener("focus", checkSession);
-    return () => {
-      window.clearInterval(timer);
-      window.removeEventListener("focus", checkSession);
-    };
-  }, []);
-
   const showToast = (type: "success" | "error" | "warning", message: string) => {
     setToast({ type, message });
     window.setTimeout(() => setToast(null), 3500);
   };
+
+  const currentSubject =
+    data.subjects.find((s) => s.id === selectedSubjectId) || data.subjects[0] || null;
 
   async function handleToggleThemeMode() {
     const next: ThemeMode = themeMode === "DARK" ? "LIGHT" : "DARK";
@@ -69,6 +85,61 @@ export default function StudyFlowDashboard({ data }: { data: DashboardData }) {
     }).catch(() => {});
   }
 
+  function handleStartTimer(draft: {
+    subjectId: number;
+    chapterId: number;
+    goalId: number;
+    plannedMinutes: number;
+    lessonContent?: string;
+  }) {
+    const sub = data.subjects.find((s) => s.id === draft.subjectId);
+    const ch = sub?.chapters.find((c) => c.id === draft.chapterId);
+    const g = ch?.goals.find((x) => x.id === draft.goalId);
+    if (!sub || !ch || !g) return;
+    setLogModalOpen(false);
+    setActiveTimer({
+      subjectId: sub.id,
+      subjectName: sub.name,
+      chapterId: ch.id,
+      chapterTitle: ch.title,
+      goalId: g.id,
+      goalTitle: g.title,
+      plannedMinutes: draft.plannedMinutes,
+      lessonContent: draft.lessonContent,
+      accumulatedMs: 0,
+      startedAtMs: Date.now(),
+    });
+  }
+
+  function handleToggleTimerPause() {
+    setActiveTimer((prev) => {
+      if (!prev) return null;
+      if (prev.startedAtMs !== null) {
+        return {
+          ...prev,
+          accumulatedMs: getTimerElapsedMs(prev, Date.now()),
+          startedAtMs: null,
+        };
+      }
+      return { ...prev, startedAtMs: Date.now() };
+    });
+  }
+
+  function handleFinishTimer() {
+    if (!activeTimer) return;
+    const elapsedSec = Math.max(1, Math.floor(getTimerElapsedMs(activeTimer, Date.now()) / 1000));
+    setTimerFinishDraft({
+      subjectId: activeTimer.subjectId,
+      chapterId: activeTimer.chapterId,
+      goalId: activeTimer.goalId,
+      plannedMinutes: activeTimer.plannedMinutes,
+      durationSeconds: elapsedSec,
+      lessonContent: activeTimer.lessonContent,
+    });
+    setActiveTimer(null);
+    setLogModalOpen(true);
+  }
+
   return (
     <div className="h-dvh flex flex-col bg-[var(--bg-app)] text-[var(--text-body)] overflow-hidden">
       <ToastBanner toast={toast} onClose={() => setToast(null)} />
@@ -81,8 +152,12 @@ export default function StudyFlowDashboard({ data }: { data: DashboardData }) {
         onToggleThemeMode={handleToggleThemeMode}
         onSelectThemeColor={handleSelectThemeColor}
         onOpenMobileDrawer={() => setMobileDrawerOpen(true)}
-        onOpenCreateLog={() => showToast("warning", "Module phiên học sẽ tích hợp ở bước T3-02.")}
-        onOpenCreateSubject={() => showToast("warning", "Module môn học sẽ tích hợp ở bước T3-02.")}
+        onOpenCreateLog={() => {
+          setTimerFinishDraft(null);
+          setLogPreset(currentSubject ? { subjectId: currentSubject.id } : undefined);
+          setLogModalOpen(true);
+        }}
+        onOpenCreateSubject={() => setSubjectModal({ mode: "CREATE" })}
         onOpenProfile={() => setShowProfileModal(true)}
         onToast={showToast}
         onRefresh={() => router.refresh()}
@@ -91,80 +166,211 @@ export default function StudyFlowDashboard({ data }: { data: DashboardData }) {
       {mobileDrawerOpen && (
         <div className="fixed inset-0 z-50 lg:hidden flex">
           <div className="fixed inset-0 bg-black/60" onClick={() => setMobileDrawerOpen(false)} />
-          <aside className="relative z-10 w-72 max-w-[85vw] bg-[var(--bg-sidebar)] border-r border-[var(--border-main)] p-4 flex flex-col gap-3">
-            <div className="flex items-center justify-between">
+          <aside className="relative z-10 w-72 max-w-[85vw] bg-[var(--bg-sidebar)] border-r border-[var(--border-main)] flex flex-col min-h-0">
+            <div className="p-3 border-b border-[var(--border-main)] flex items-center justify-between">
               <span className="font-bold text-sm text-[var(--text-main)] flex items-center gap-2">
-                <FolderOpen className="w-4 h-4 text-[var(--accent-bright)]" />
-                Học kỳ & Môn học
+                <FolderOpen className="w-4 h-4 text-[var(--accent-bright)]" /> Danh sách môn học
               </span>
-              <button
-                type="button"
-                onClick={() => setMobileDrawerOpen(false)}
-                className="p-1.5 rounded-lg text-[var(--text-muted)]"
-              >
+              <button type="button" onClick={() => setMobileDrawerOpen(false)} className="p-1.5">
                 <X className="w-4 h-4" />
               </button>
             </div>
-            <p className="text-xs text-[var(--text-subtle)]">
-              Đã tạo {data.semesters.length} học kỳ mặc định.
-            </p>
+            <SemesterSidebar
+              semesters={data.semesters}
+              subjects={data.subjects}
+              viewMode={viewMode}
+              selectedSubjectId={currentSubject?.id ?? null}
+              onSelectOverview={() => {
+                setViewMode("OVERVIEW");
+                setMobileDrawerOpen(false);
+              }}
+              onSelectSubject={(id) => {
+                setSelectedSubjectId(id);
+                setViewMode("SUBJECT");
+                setMobileDrawerOpen(false);
+              }}
+              onOpenCreateSubject={(semId) => {
+                setMobileDrawerOpen(false);
+                setSubjectModal({ mode: "CREATE", presetSemesterId: semId });
+              }}
+              onConfirm={setConfirmDialog}
+              onToast={showToast}
+              onRefresh={() => router.refresh()}
+            />
           </aside>
         </div>
       )}
 
-      {/* Khung 3 cột chính */}
       <div className="flex-1 flex min-h-0 overflow-hidden">
-        {/* Cột 1: Sidebar Học kỳ & Môn học */}
-        <aside className="hidden lg:flex w-64 shrink-0 flex-col bg-[var(--bg-sidebar)] border-r border-[var(--border-main)] p-4 space-y-3">
-          <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[var(--text-subtle)]">
-            <FolderOpen className="w-4 h-4 text-[var(--accent-bright)]" />
-            Cột 1 — Học kỳ & Môn học
-          </div>
-          {data.semesters.map((s) => (
-            <div
-              key={s.id}
-              className="px-3 py-2 rounded-xl bg-[var(--bg-card)] border border-[var(--border-card)] text-sm font-semibold text-[var(--text-main)]"
-            >
-              {s.name}
-            </div>
-          ))}
+        <aside className="hidden lg:flex w-64 shrink-0 flex-col bg-[var(--bg-sidebar)] border-r border-[var(--border-main)] min-h-0">
+          <SemesterSidebar
+            semesters={data.semesters}
+            subjects={data.subjects}
+            viewMode={viewMode}
+            selectedSubjectId={currentSubject?.id ?? null}
+            onSelectOverview={() => setViewMode("OVERVIEW")}
+            onSelectSubject={(id) => {
+              setSelectedSubjectId(id);
+              setViewMode("SUBJECT");
+            }}
+            onOpenCreateSubject={(semId) =>
+              setSubjectModal({ mode: "CREATE", presetSemesterId: semId })
+            }
+            onConfirm={setConfirmDialog}
+            onToast={showToast}
+            onRefresh={() => router.refresh()}
+          />
         </aside>
 
-        {/* Cột 2: Không gian học tập trung tâm */}
         <main
           className={`flex-1 min-w-0 overflow-y-auto p-4 sm:p-6 ${
             mobilePanel === "STATS" ? "hidden lg:block" : "block"
           }`}
         >
-          <div className="max-w-3xl mx-auto rounded-3xl bg-[var(--bg-card)] border border-[var(--border-card)] p-6 space-y-3">
-            <div className="flex items-center gap-2 text-[var(--accent-bright)] font-bold text-sm">
-              <LayoutGrid className="w-4 h-4" />
-              Cột 2 — Không gian làm việc chính ({viewMode})
+          {viewMode === "OVERVIEW" || !currentSubject ? (
+            <div className="max-w-3xl mx-auto space-y-4">
+              <div className="rounded-3xl bg-[var(--bg-card)] border border-[var(--border-card)] p-6 flex items-center justify-between gap-4">
+                <div>
+                  <h1 className="text-xl font-extrabold text-[var(--text-main)]">
+                    Tổng quan môn học ({data.subjects.length})
+                  </h1>
+                  <p className="text-sm text-[var(--text-muted)]">
+                    Chọn một môn bên trái hoặc tạo môn mới để bắt đầu ghi phiên học.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSubjectModal({ mode: "CREATE" })}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[var(--accent)] text-white text-xs font-semibold shrink-0"
+                >
+                  <Plus className="w-4 h-4" /> Thêm môn
+                </button>
+              </div>
+              <div className="grid sm:grid-cols-2 gap-3">
+                {data.subjects.map((sub) => {
+                  const prog = getSubjectProgress(sub);
+                  return (
+                    <button
+                      key={sub.id}
+                      type="button"
+                      onClick={() => {
+                        setSelectedSubjectId(sub.id);
+                        setViewMode("SUBJECT");
+                      }}
+                      className="text-left rounded-2xl bg-[var(--bg-card)] border border-[var(--border-card)] hover:border-[var(--accent-border)] p-4 space-y-2 transition"
+                    >
+                      <div className="font-bold text-sm text-[var(--text-main)] flex items-center gap-2">
+                        <BookOpen className="w-4 h-4 text-[var(--accent-bright)]" />
+                        <span className="truncate">{sub.name}</span>
+                      </div>
+                      <div className="text-xs text-[var(--text-muted)] flex items-center gap-2">
+                        <Calendar className="w-3.5 h-3.5" />
+                        {formatDateVN(sub.startDate)} — {formatDateVN(sub.endDate)}
+                      </div>
+                      <div className="text-xs font-semibold text-[var(--accent-text)]">
+                        Tiến độ: {prog.percent}% ({sub.logs.length} nhật ký)
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
-            <h1 className="text-xl font-extrabold text-[var(--text-main)]">
-              Chào mừng {data.user.fullName} đến với ICUBED
-            </h1>
-            <p className="text-sm text-[var(--text-muted)]">
-              Khung 3 cột, chế độ Sáng/Tối và 5 bảng màu nhấn đã sẵn sàng để gắn các module Học kỳ, Checklist, Ghi chú và Thống kê.
-            </p>
-          </div>
+          ) : (
+            <div className="max-w-3xl mx-auto space-y-4">
+              <div className="rounded-3xl bg-[var(--bg-card)] border border-[var(--border-card)] p-5 flex items-center justify-between gap-3">
+                <div>
+                  <h2 className="text-lg font-extrabold text-[var(--text-main)]">
+                    {currentSubject.name}
+                  </h2>
+                  <p className="text-xs text-[var(--text-muted)]">
+                    {currentSubject.chapters.length} chương • {currentSubject.logs.length} buổi học đã ghi
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setSubjectModal({ mode: "EDIT", editingSubject: currentSubject })
+                    }
+                    className="px-3 py-1.5 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-input)] text-xs font-semibold"
+                  >
+                    Sửa môn
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setTimerFinishDraft(null);
+                      setLogPreset({ subjectId: currentSubject.id });
+                      setLogModalOpen(true);
+                    }}
+                    className="px-3 py-1.5 rounded-xl bg-[var(--accent)] text-white text-xs font-semibold"
+                  >
+                    + Ghi buổi học
+                  </button>
+                </div>
+              </div>
+              <div className="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-card)] p-4 space-y-2">
+                <div className="text-xs font-bold uppercase text-[var(--text-subtle)]">
+                  Danh sách chương khởi tạo ({currentSubject.chapters.length})
+                </div>
+                {currentSubject.chapters.map((ch) => (
+                  <div
+                    key={ch.id}
+                    className="p-3 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-main)] text-xs"
+                  >
+                    <div className="font-semibold text-[var(--text-main)]">
+                      Chương {ch.chapterNumber}: {ch.title}
+                    </div>
+                    <div className="text-[var(--text-muted)] mt-1">
+                      {ch.goals.length} mục tiêu con (Checklist chi tiết sẽ nối từ T3-03).
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </main>
 
-        {/* Cột 3: Bảng thống kê bên phải */}
         <aside
           className={`w-full lg:w-80 shrink-0 bg-[var(--bg-sidebar)] border-l border-[var(--border-main)] p-4 overflow-y-auto ${
             mobilePanel === "STATS" ? "block" : "hidden lg:block"
           }`}
         >
           <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[var(--text-subtle)] mb-3">
-            <BarChart3 className="w-4 h-4 text-[var(--accent-bright)]" />
-            Cột 3 — Thống kê & Cảnh báo
+            <BarChart3 className="w-4 h-4 text-[var(--accent-bright)]" /> Nhật ký gần đây
           </div>
-          <div className="rounded-2xl bg-[var(--bg-card)] border border-[var(--border-card)] p-4 text-xs text-[var(--text-muted)]">
-            Chuỗi học hiện tại: <strong className="text-[var(--text-main)]">{data.user.currentStreak} ngày</strong>
+          <div className="space-y-2">
+            {(currentSubject?.logs || []).slice(0, 6).map((l) => (
+              <div
+                key={l.id}
+                className="p-3 rounded-xl bg-[var(--bg-card)] border border-[var(--border-card)] text-xs space-y-1"
+              >
+                <div className="font-semibold text-[var(--text-main)]">{l.lessonContent}</div>
+                <div className="text-[var(--text-muted)]">
+                  {l.durationMinutes} phút • Mức hiểu {l.comprehensionLevel}/4 • {l.createdAt}
+                </div>
+              </div>
+            ))}
           </div>
         </aside>
       </div>
+
+      {activeTimer && (() => {
+        const timerSubject = data.subjects.find((s) => s.id === activeTimer.subjectId);
+        if (!timerSubject) return null;
+        return (
+          <StudyTimerBar
+            timer={activeTimer}
+            subject={timerSubject}
+            notes={data.notes}
+            userEmail={data.user.email}
+            onTogglePause={handleToggleTimerPause}
+            onFinish={handleFinishTimer}
+            onDiscard={() => setActiveTimer(null)}
+            onReachTarget={() => showToast("success", "Đã đạt thời lượng mục tiêu phiên học!")}
+          />
+        );
+      })()}
 
       <MobileBottomNav
         mobileDrawerOpen={mobileDrawerOpen}
@@ -194,6 +400,46 @@ export default function StudyFlowDashboard({ data }: { data: DashboardData }) {
           }}
         />
       )}
+
+      {subjectModal && (
+        <SubjectModal
+          mode={subjectModal.mode}
+          semesters={data.semesters}
+          presetSemesterId={subjectModal.presetSemesterId}
+          editingSubject={subjectModal.editingSubject}
+          onClose={() => setSubjectModal(null)}
+          onSuccess={(msg, createdId) => {
+            setSubjectModal(null);
+            if (createdId) {
+              setSelectedSubjectId(createdId);
+              setViewMode("SUBJECT");
+            }
+            showToast("success", msg);
+            router.refresh();
+          }}
+        />
+      )}
+
+      {logModalOpen && (
+        <LogModal
+          subjects={data.subjects}
+          preset={logPreset}
+          timerDraft={timerFinishDraft}
+          onStartTimer={handleStartTimer}
+          onClose={() => {
+            setLogModalOpen(false);
+            setTimerFinishDraft(null);
+          }}
+          onSuccess={(msg) => {
+            setLogModalOpen(false);
+            setTimerFinishDraft(null);
+            showToast("success", msg);
+            router.refresh();
+          }}
+        />
+      )}
+
+      <ConfirmDialog dialog={confirmDialog} onClose={() => setConfirmDialog(null)} />
     </div>
   );
 }

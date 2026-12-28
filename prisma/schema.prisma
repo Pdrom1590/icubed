@@ -4,7 +4,7 @@ generator client {
 }
 
 datasource db {
-  provider = "mysql"
+  provider = "postgresql"
 }
 
 enum StatusColor {
@@ -191,7 +191,7 @@ model StudyLog {
   note                   String?          @db.Text
 
   fileName      String? @map("file_name") @db.VarChar(255)
-  fileUrl       String? @map("file_url") @db.LongText
+  fileUrl       String? @map("file_url") @db.Text
   fileMimeType  String? @map("file_mime_type") @db.VarChar(120)
   fileSizeBytes Int?    @map("file_size_bytes")
 
@@ -213,8 +213,8 @@ model Note {
   subjectId  Int      @map("subject_id")
   chapterId  Int?     @map("chapter_id")
   title      String   @db.VarChar(255)
-  content    String   @db.LongText
-  searchText String?  @map("search_text") @db.LongText
+  content    String   @db.Text
+  searchText String?  @map("search_text") @db.Text
   createdAt  DateTime @default(now()) @map("created_at")
   updatedAt  DateTime @updatedAt @map("updated_at")
 

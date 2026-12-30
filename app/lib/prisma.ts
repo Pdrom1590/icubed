@@ -1,3 +1,4 @@
+// File: app/lib/prisma.ts
 import { PrismaClient } from "@prisma/client";
 import { PrismaMariaDb } from "@prisma/adapter-mariadb";
 
@@ -5,8 +6,20 @@ const globalForPrisma = globalThis as unknown as {
     prisma: PrismaClient | undefined;
 };
 
-const adapter = new PrismaMariaDb(process.env.DATABASE_URL!);
+function createPrismaClient() {
+    const url = process.env.DATABASE_URL?.trim();
+    if (!url) {
+        throw new Error("Thiếu DATABASE_URL trong .env");
+    }
+    const adapter = new PrismaMariaDb(url);
+    return new PrismaClient({ adapter });
+}
 
-export const prisma = globalForPrisma.prisma ?? new PrismaClient({ adapter });
+export const prisma = globalForPrisma.prisma ?? createPrismaClient();
 
-if (process.env.NODE_ENV !== "production") globalForPrisma.prisma = prisma;
+if (process.env.NODE_ENV !== "production") {
+    globalForPrisma.prisma = prisma;
+}
+
+
+

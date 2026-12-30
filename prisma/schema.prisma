@@ -29,11 +29,9 @@ enum Gender {
   OTHER
 }
 
-// ==================== (0) TÀI KHOẢN & XÁC THỰC ====================
 model User {
   id                     Int       @id @default(autoincrement()) @map("user_id")
   email                  String    @unique
-  phone                  String?   @unique @db.VarChar(20)
   password               String
   fullName               String    @map("full_name")
   gender                 Gender?
@@ -52,6 +50,7 @@ model User {
   subjects         Subject[]
   notes            Note[]
   dailySuggestions DailyStudySuggestion[]
+
   @@map("Users")
 }
 
@@ -64,10 +63,9 @@ model OtpCode {
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   createdAt DateTime @default(now())
 
-  @@index([userId])
+  @@index([userId, type, createdAt])
 }
 
-// ==================== (1) LẬP KẾ HOẠCH & MỤC TIÊU ====================
 model Semester {
   id         Int      @id @default(autoincrement()) @map("semester_id")
   userId     Int      @map("user_id")
@@ -100,7 +98,6 @@ model Subject {
   endDateUpdatedAt DateTime?   @map("end_date_updated_at")
   lastStudiedAt    DateTime?   @map("last_studied_at")
 
-  // Tỷ lệ điểm (%) — có thể bỏ trống; nếu có nhập thì tổng = 100
   processWeight  Decimal? @map("process_weight") @db.Decimal(5, 2)
   practiceWeight Decimal? @map("practice_weight") @db.Decimal(5, 2)
   midtermWeight  Decimal? @map("midterm_weight") @db.Decimal(5, 2)
@@ -127,9 +124,9 @@ model Subject {
 model SubjectSchedule {
   id        Int    @id @default(autoincrement()) @map("schedule_id")
   subjectId Int    @map("subject_id")
-  dayOfWeek Int    @map("day_of_week") // 2 = T2 ... 7 = T7, 8 = CN
-  startTime String @map("start_time") @db.Char(5) // "HH:mm"
-  endTime   String @map("end_time") @db.Char(5)   // "HH:mm"
+  dayOfWeek Int    @map("day_of_week")
+  startTime String @map("start_time") @db.Char(5)
+  endTime   String @map("end_time") @db.Char(5)
 
   subject Subject @relation(fields: [subjectId], references: [id], onDelete: Cascade)
 
@@ -154,7 +151,7 @@ model Chapter {
   notes   Note[]
 
   @@unique([subjectId, titleKey])
-  @@unique([id, subjectId]) // Phục vụ Composite FK từ Goals
+  @@unique([id, subjectId])
   @@index([subjectId, chapterNumber])
   @@map("Chapters")
 }
@@ -181,7 +178,6 @@ model Goal {
   @@map("Goals")
 }
 
-// ==================== (2) NHẬT KÝ TỰ ĐÁNH GIÁ ====================
 model StudyLog {
   id                     Int              @id @default(autoincrement()) @map("log_id")
   goalId                 Int              @map("goal_id")
@@ -211,14 +207,13 @@ model StudyLog {
   @@map("Study_Logs")
 }
 
-// ==================== (3) GHI CHÚ TÓM TẮT TỪNG MÔN ====================
 model Note {
   id         Int      @id @default(autoincrement()) @map("note_id")
   userId     Int      @map("user_id")
   subjectId  Int      @map("subject_id")
   chapterId  Int?     @map("chapter_id")
   title      String   @db.VarChar(255)
-  content    String   @db.LongText // JSON { text, blocks }
+  content    String   @db.LongText
   searchText String?  @map("search_text") @db.LongText
   createdAt  DateTime @default(now()) @map("created_at")
   updatedAt  DateTime @updatedAt @map("updated_at")
@@ -232,7 +227,6 @@ model Note {
   @@map("Notes")
 }
 
-// ==================== (4) GỢI Ý 1–2 BUỔI HỌC MỖI NGÀY ====================
 model DailyStudySuggestion {
   id            Int      @id @default(autoincrement()) @map("suggestion_id")
   userId        Int      @map("user_id")
@@ -253,3 +247,4 @@ model DailyStudySuggestion {
   @@index([userId, planDate])
   @@map("Daily_Study_Suggestions")
 }
+

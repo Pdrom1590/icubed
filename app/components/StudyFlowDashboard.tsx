@@ -2,7 +2,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { BarChart3, BookOpen, Calendar, FolderOpen, Plus, X } from "lucide-react";
+import { Calendar, CheckSquare, FileText, FolderOpen, X } from "lucide-react";
 import {
   ConfirmDialogState,
   DashboardData,
@@ -26,12 +26,16 @@ import StudyTimerBar, {
   getTimerElapsedMs,
   TimerFinishDraft,
 } from "./studyflow/logs/StudyTimerBar";
+import NotesWorkspace from "./studyflow/notes/NotesWorkspace";
+import OverviewDashboard from "./studyflow/overview/OverviewDashboard";
+import RightStatsPanel from "./studyflow/overview/RightStatsPanel";
 
 export default function StudyFlowDashboard({ data }: { data: DashboardData }) {
   const router = useRouter();
   const [themeColor, setThemeColor] = useState(data.user.themeColor || "PURPLE");
   const [themeMode, setThemeMode] = useState<ThemeMode>(data.user.themeMode || "DARK");
   const [viewMode, setViewMode] = useState<"OVERVIEW" | "SUBJECT">("OVERVIEW");
+  const [centerTab, setCenterTab] = useState<"CHECKLIST" | "NOTES">("CHECKLIST");
   const [selectedSubjectId, setSelectedSubjectId] = useState<number | null>(
     data.subjects[0]?.id ?? null
   );
@@ -250,124 +254,23 @@ export default function StudyFlowDashboard({ data }: { data: DashboardData }) {
           } flex-1 flex-col bg-[var(--bg-surface)] min-w-0 min-h-0 relative`}
         >
           {viewMode === "OVERVIEW" || !currentSubject ? (
-            <div className="flex-1 overflow-y-auto p-4 sm:p-6">
-              <div className="max-w-3xl mx-auto space-y-4">
-                <div className="rounded-3xl bg-[var(--bg-card)] border border-[var(--border-card)] p-6 flex items-center justify-between gap-4">
-                  <div>
-                    <h1 className="text-xl font-extrabold text-[var(--text-main)]">
-                      Tổng quan môn học ({data.subjects.length})
-                    </h1>
-                    <p className="text-sm text-[var(--text-muted)]">
-                      Chọn một môn bên trái hoặc tạo môn mới để quản lý chương, mục tiêu và nhật ký học.
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setSubjectModal({ mode: "CREATE" })}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[var(--accent)] text-white text-xs font-semibold shrink-0"
-                  >
-                    <Plus className="w-4 h-4" /> Thêm môn
-                  </button>
-                </div>
-                <div className="grid sm:grid-cols-2 gap-3">
-                  {data.subjects.map((sub) => {
-                    const prog = getSubjectProgress(sub);
-                    return (
-                      <button
-                        key={sub.id}
-                        type="button"
-                        onClick={() => {
-                          setSelectedSubjectId(sub.id);
-                          setViewMode("SUBJECT");
-                        }}
-                        className="text-left rounded-2xl bg-[var(--bg-card)] border border-[var(--border-card)] hover:border-[var(--accent-border)] p-4 space-y-2 transition"
-                      >
-                        <div className="font-bold text-sm text-[var(--text-main)] flex items-center gap-2">
-                          <BookOpen className="w-4 h-4 text-[var(--accent-bright)]" />
-                          <span className="truncate">{sub.name}</span>
-                        </div>
-                        <div className="text-xs text-[var(--text-muted)] flex items-center gap-2">
-                          <Calendar className="w-3.5 h-3.5" />
-                          {formatDateVN(sub.startDate)} — {formatDateVN(sub.endDate)}
-                        </div>
-                        <div className="text-xs font-semibold text-[var(--accent-text)]">
-                          Tiến độ: {prog.percent}% ({sub.logs.length} nhật ký)
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            </div>
-          ) : (
-            <>
-              <div className="px-4 sm:px-7 py-4 bg-[var(--bg-card)] border-b border-[var(--border-main)] shrink-0">
-                <div className="max-w-4xl mx-auto flex flex-wrap items-center justify-between gap-3">
-                  <div className="min-w-0">
-                    <h1 className="text-xl sm:text-2xl font-extrabold text-[var(--text-main)] truncate">
-                      {currentSubject.name}
-                    </h1>
-                    <p className="text-xs text-[var(--text-muted)] mt-1">
-                      Hoàn thành <b className="text-[var(--text-main)]">{currentProgress.percent}%</b> •{" "}
-                      {currentProgress.doneGoals}/{currentProgress.totalGoals} mục tiêu •{" "}
-                      {currentSubject.logs.length} nhật ký
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setSubjectModal({ mode: "EDIT", editingSubject: currentSubject })
-                      }
-                      className="px-3 py-1.5 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-input)] text-xs font-semibold"
-                    >
-                      Sửa môn
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => openCreateLog({ subjectId: currentSubject.id })}
-                      className="px-3 py-1.5 rounded-xl bg-[var(--accent)] text-white text-xs font-semibold"
-                    >
-                      + Ghi buổi học
-                    </button>
-                  </div>
-                </div>
-              </div>
 
-              <ChecklistPanel
-                subject={currentSubject}
-                onOpenCreateLog={(preset) => openCreateLog(preset)}
-                onOpenEditLog={handleOpenEditLog}
-                onConfirm={setConfirmDialog}
-                onToast={showToast}
-                onRefresh={() => router.refresh()}
-              />
             </>
           )}
         </section>
 
-        <aside
-          className={`w-full lg:w-80 shrink-0 bg-[var(--bg-sidebar)] border-l border-[var(--border-main)] p-4 overflow-y-auto ${
-            mobilePanel === "STATS" ? "block" : "hidden lg:block"
-          }`}
-        >
-          <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[var(--text-subtle)] mb-3">
-            <BarChart3 className="w-4 h-4 text-[var(--accent-bright)]" /> Nhật ký gần đây
-          </div>
-          <div className="space-y-2">
-            {(currentSubject?.logs || []).slice(0, 6).map((l) => (
-              <div
-                key={l.id}
-                className="p-3 rounded-xl bg-[var(--bg-card)] border border-[var(--border-card)] text-xs space-y-1"
-              >
-                <div className="font-semibold text-[var(--text-main)]">{l.lessonContent}</div>
-                <div className="text-[var(--text-muted)]">
-                  {l.durationMinutes} phút • Mức hiểu {l.comprehensionLevel}/4 • {l.createdAt}
-                </div>
-              </div>
-            ))}
-          </div>
-        </aside>
+        <RightStatsPanel
+          visibleOnMobile={mobilePanel === "STATS"}
+          viewMode={viewMode}
+          currentSubject={currentSubject}
+          allSubjects={data.subjects}
+          weakPoints={data.weakPoints}
+          onEditSubject={(sub) => setSubjectModal({ mode: "EDIT", editingSubject: sub })}
+          onOpenCreateLog={(preset) => openCreateLog(preset)}
+          onConfirm={setConfirmDialog}
+          onToast={showToast}
+          onRefresh={() => router.refresh()}
+        />
       </div>
 
       {activeTimer && (() => {
@@ -383,6 +286,7 @@ export default function StudyFlowDashboard({ data }: { data: DashboardData }) {
             onFinish={handleFinishTimer}
             onDiscard={() => setActiveTimer(null)}
             onReachTarget={() => showToast("success", "Đã đạt thời lượng mục tiêu phiên học!")}
+            onNoteSaved={() => router.refresh()}
           />
         );
       })()}

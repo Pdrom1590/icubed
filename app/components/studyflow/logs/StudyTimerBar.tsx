@@ -10,6 +10,7 @@ import {
     X,
 } from "lucide-react";
 import { NoteItem, SubjectItem } from "../shared/types";
+import NotesWorkspace from "../notes/NotesWorkspace";
 
 export type ActiveTimerState = {
     subjectId: number;
@@ -236,9 +237,12 @@ export default function StudyTimerBar({
                     </div>
 
                     <div className="flex-1 flex flex-col min-h-0 overflow-hidden">
-                        <div className="p-4 text-xs text-[var(--text-muted)]">
-                            Module Ghi chú (NotesWorkspace) sẽ được tích hợp ở tuần 4 (T4-01).
-                        </div>
+                        <NotesWorkspace
+                            key={subject.id}
+                            initialNotes={notes}
+                            subject={subject}
+                            userEmail={userEmail}
+                        />
                     </div>
                 </div>
             </div>
